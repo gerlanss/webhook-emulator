@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,24 +22,24 @@
 </head>
 <body>
 <h1>🪝 webhook-emulator</h1>
-<p class="muted">Receba POSTs em <code>/webhook</code> ou <code>/hook</code>. Os recebidos aparecem abaixo. Clique numa linha para ver o detalhe.</p>
+<p class="muted">Receive POSTs at <code>/webhook</code> or <code>/hook</code>. Deliveries show up below. Click a row to see the detail.</p>
 
 <div class="row">
-  <button id="refresh">Atualizar</button>
-  <button id="clear">Limpar lista</button>
-  <label for="target">Destino do replay:</label>
+  <button id="refresh">Refresh</button>
+  <button id="clear">Clear list</button>
+  <label for="target">Replay target:</label>
   <input id="target" type="url" value="" placeholder="http://127.0.0.1:8000/echo">
-  <span class="muted">(vazio = eco local)</span>
+  <span class="muted">(empty = local echo)</span>
 </div>
 <p id="status" class="muted"></p>
 
 <table>
-  <thead><tr><th>#</th><th>Horário (UTC)</th><th>Caminho</th><th>Tipo</th><th>Resumo do payload</th><th>Replays</th></tr></thead>
-  <tbody id="list"><tr><td colspan="6" class="muted">Carregando…</td></tr></tbody>
+  <thead><tr><th>#</th><th>Time (UTC)</th><th>Path</th><th>Type</th><th>Payload summary</th><th>Replays</th></tr></thead>
+  <tbody id="list"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
 </table>
 
-<h2>Detalhe</h2>
-<div id="detail"><p class="muted">Selecione um webhook na lista.</p></div>
+<h2>Detail</h2>
+<div id="detail"><p class="muted">Select a webhook from the list.</p></div>
 
 <script>
 const listEl = document.getElementById('list');
@@ -58,9 +58,9 @@ function summary(e) {
 async function load() {
   const res = await fetch('/api/webhooks');
   const items = await res.json();
-  statusEl.textContent = items.length + ' webhook(s) recebido(s).';
+  statusEl.textContent = items.length + ' webhook(s) received.';
   if (!items.length) {
-    listEl.innerHTML = '<tr><td colspan="6" class="muted">Nenhum webhook recebido ainda. Teste com: curl -X POST localhost:8000/webhook -H "Content-Type: application/json" -d \'{"evento":"teste"}\'</td></tr>';
+    listEl.innerHTML = '<tr><td colspan="6" class="muted">No webhooks received yet. Try: curl -X POST localhost:8000/webhook -H "Content-Type: application/json" -d \'{"event":"test"}\'</td></tr>';
     return;
   }
   listEl.innerHTML = '';
@@ -78,10 +78,10 @@ async function showDetail(id) {
   const e = await res.json();
   const payload = e.json !== null && e.json !== undefined
     ? JSON.stringify(e.json, null, 2)
-    : (e.body || '(vazio)');
+    : (e.body || '(empty)');
   detailEl.innerHTML =
     '<p><strong>#' + e.id + '</strong> · ' + e.timestamp + ' · ' + e.method + ' ' + e.path + '</p>' +
-    '<p><button id="replayBtn">Reenviar (replay)</button> <span id="replayStatus" class="muted"></span></p>' +
+    '<p><button id="replayBtn">Resend (replay)</button> <span id="replayStatus" class="muted"></span></p>' +
     '<h3>Payload</h3><pre></pre>' +
     '<h3>Headers</h3><pre></pre>' +
     ((e.replays || []).length ? '<h3>Replays</h3><pre></pre>' : '');
@@ -91,7 +91,7 @@ async function showDetail(id) {
   if (pres[2]) pres[2].textContent = JSON.stringify(e.replays, null, 2);
   document.getElementById('replayBtn').onclick = async () => {
     const st = document.getElementById('replayStatus');
-    st.textContent = 'Reenviando…';
+    st.textContent = 'Resending…';
     const target = targetEl.value.trim();
     const body = target ? JSON.stringify({ target_url: target }) : '{}';
     const r = await fetch('/api/webhooks/' + id + '/replay', {
@@ -99,8 +99,8 @@ async function showDetail(id) {
     });
     const out = await r.json();
     st.textContent = out.ok
-      ? 'OK — destino respondeu ' + out.status_code
-      : 'Falhou — ' + (out.error || ('HTTP ' + out.status_code));
+      ? 'OK — target responded ' + out.status_code
+      : 'Failed — ' + (out.error || ('HTTP ' + out.status_code));
     load();
     showDetail(id);
   };
@@ -108,9 +108,9 @@ async function showDetail(id) {
 
 document.getElementById('refresh').onclick = load;
 document.getElementById('clear').onclick = async () => {
-  if (!confirm('Limpar todos os webhooks recebidos?')) return;
+  if (!confirm('Clear all received webhooks?')) return;
   await fetch('/api/clear', { method: 'POST' });
-  detailEl.innerHTML = '<p class="muted">Selecione um webhook na lista.</p>';
+  detailEl.innerHTML = '<p class="muted">Select a webhook from the list.</p>';
   load();
 };
 load();

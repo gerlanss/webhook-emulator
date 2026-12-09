@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Emulador local de webhook com dashboard.
+"""Local webhook emulator with dashboard.
 
-Somente stdlib Python. Recebe POST em /webhook e /hook, guarda cada
-recebimento (timestamp, headers, payload) em memoria e em arquivo JSON
-(webhooks.json), expoe um dashboard em / e uma API JSON em /api/*.
+Python stdlib only. Receives POSTs at /webhook and /hook, stores each
+delivery (timestamp, headers, payload) in memory and in a JSON file
+(webhooks.json), and serves a dashboard at / and a JSON API at /api/*.
 
-Uso:
+Usage:
     python3 server.py [--port 8000] [--host 127.0.0.1] [--data webhooks.json]
 """
 import argparse
@@ -27,7 +27,7 @@ def now_iso():
 
 
 class Store:
-    """Lista de webhooks recebidos, com persistencia em JSON."""
+    """List of received webhooks, with JSON persistence."""
 
     def __init__(self, path):
         self.path = path
@@ -89,14 +89,14 @@ class Store:
         return None
 
 
-STORE = None  # preenchido em main()
+STORE = None  # set in main()
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    # -- utilidades -----------------------------------------------------
-    def log_message(self, fmt, *args):  # silencioso por padrao
+    # -- helpers --------------------------------------------------------
+    def log_message(self, fmt, *args):  # silent by default
         sys.stderr.write("[%s] %s\n" % (now_iso(), fmt % args))
 
     def _send_json(self, status, obj):
@@ -127,22 +127,22 @@ class Handler(BaseHTTPRequestHandler):
                 with open(index, "r", encoding="utf-8") as f:
                     self._send_text(200, f.read())
             except OSError:
-                self._send_text(200, "<h1>webhook-emulator</h1><p>index.html nao encontrado.</p>")
+                self._send_text(200, "<h1>webhook-emulator</h1><p>index.html not found.</p>")
         elif self.path == "/api/webhooks":
             self._send_json(200, STORE.all())
         elif self.path.startswith("/api/webhooks/"):
             try:
                 entry_id = int(self.path.rsplit("/", 1)[-1])
             except ValueError:
-                return self._send_json(400, {"error": "id invalido"})
+                return self._send_json(400, {"error": "invalid id"})
             entry = STORE.get(entry_id)
             if entry is None:
-                return self._send_json(404, {"error": "webhook nao encontrado"})
+                return self._send_json(404, {"error": "webhook not found"})
             self._send_json(200, entry)
         elif self.path == "/api/health":
             self._send_json(200, {"status": "ok", "count": len(STORE.all())})
         else:
-            self._send_json(404, {"error": "rota nao encontrada"})
+            self._send_json(404, {"error": "route not found"})
 
     # -- POST -----------------------------------------------------------
     def do_POST(self):
@@ -169,8 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             entry = STORE.add(entry)
             self._send_json(200, {"status": "ok", "id": entry["id"]})
         elif self.path == "/echo":
-            # Endpoint de eco local: devolve o que recebeu. Usado como
-            # destino padrao do replay.
+            # Local echo endpoint: returns what it received. Used as the
+            # default replay target.
             raw = self._read_body()
             text = raw.decode("utf-8", errors="replace")
             self._send_json(200, {"echo": True, "received": text,
@@ -179,10 +179,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 entry_id = int(self.path.split("/")[3])
             except (ValueError, IndexError):
-                return self._send_json(400, {"error": "id invalido"})
+                return self._send_json(400, {"error": "invalid id"})
             entry = STORE.get(entry_id)
             if entry is None:
-                return self._send_json(404, {"error": "webhook nao encontrado"})
+                return self._send_json(404, {"error": "webhook not found"})
             raw = self._read_body()
             target = None
             if raw:
@@ -201,10 +201,10 @@ class Handler(BaseHTTPRequestHandler):
             STORE.clear()
             self._send_json(200, {"status": "ok", "cleared": True})
         else:
-            self._send_json(404, {"error": "rota nao encontrada"})
+            self._send_json(404, {"error": "route not found"})
 
     def _do_replay(self, entry, target):
-        """Reenvia o payload original para a URL de destino."""
+        """Resends the original payload to the target URL."""
         body = entry["body"].encode("utf-8")
         req = urllib.request.Request(target, data=body, method="POST")
         ctype = entry.get("content_type") or "application/json"
@@ -223,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
                     "status_code": e.code,
                     "response_body": e.read().decode("utf-8", errors="replace")[:2000],
                     "timestamp": now_iso()}
-        except Exception as e:  # destino fora do ar, URL invalida etc.
+        except Exception as e:  # target down, invalid URL, etc.
             return {"ok": False, "target_url": target, "status_code": None,
                     "error": str(e), "timestamp": now_iso()}
 
@@ -233,26 +233,26 @@ class Handler(BaseHTTPRequestHandler):
             STORE.clear()
             self._send_json(200, {"status": "ok", "cleared": True})
         else:
-            self._send_json(404, {"error": "rota nao encontrada"})
+            self._send_json(404, {"error": "route not found"})
 
 
 def main():
     global STORE
-    parser = argparse.ArgumentParser(description="Emulador local de webhook")
+    parser = argparse.ArgumentParser(description="Local webhook emulator")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--data", default=DEFAULT_DATA,
-                        help="arquivo JSON de persistencia")
+                        help="JSON persistence file")
     args = parser.parse_args()
 
     STORE = Store(args.data)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print("webhook-emulator rodando em http://%s:%d/" % (args.host, args.port))
-    print("POST /webhook  |  dashboard em /  |  dados em %s" % args.data)
+    print("webhook-emulator running at http://%s:%d/" % (args.host, args.port))
+    print("POST /webhook  |  dashboard at /  |  data in %s" % args.data)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nEncerrando.")
+        print("\nShutting down.")
         server.shutdown()
 
 
